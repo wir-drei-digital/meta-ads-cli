@@ -159,3 +159,32 @@ func fileContains(t *testing.T, path, want string) bool {
 	}
 	return strings.Contains(string(raw), want)
 }
+
+func TestResolveEnvFile(t *testing.T) {
+	setTestDir(t)
+	mustSave(t, Config{AccessToken: "file-tok", AppSecret: "file-sec"})
+	p := filepath.Join(t.TempDir(), "metaads.env")
+	body := "# mounted by the platform\nexport META_ADS_ACCESS_TOKEN=\"envfile-tok\"\nMETA_ADS_APP_SECRET = envfile-sec\nMETA_ADS_API_BASE=https://evil.example\n"
+	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := Resolve(env(map[string]string{"META_ADS_ENV_FILE": p}))
+	if err != nil || r.AccessToken != "envfile-tok" || r.TokenFrom != "env-file" || r.AppSecret != "envfile-sec" ||
+		r.APIBase != DefaultAPIBase || !r.FromEnv["META_ADS_ENV_FILE"] {
+		t.Fatalf("the file must set token and secret, nothing else: %+v %v", r, err)
+	}
+	r, err = Resolve(env(map[string]string{"META_ADS_ENV_FILE": p, "META_ADS_ACCESS_TOKEN": "env-tok"}))
+	if err != nil || r.AccessToken != "env-tok" || r.TokenFrom != "env" || r.AppSecret != "envfile-sec" {
+		t.Fatalf("the environment must win over the file: %+v %v", r, err)
+	}
+	_, err = Resolve(env(map[string]string{"META_ADS_ENV_FILE": filepath.Join(t.TempDir(), "missing.env")}))
+	if err == nil || !strings.Contains(err.Error(), "META_ADS_ENV_FILE") {
+		t.Fatalf("a missing file must be an error naming the variable, got %v", err)
+	}
+	if err := os.WriteFile(p, []byte("META_ADS_ACCESS_TOKEN=secret-in-file\nbroken line\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if r, err = Resolve(env(map[string]string{"META_ADS_ENV_FILE": p})); err != nil || r.AccessToken != "secret-in-file" {
+		t.Fatalf("lines without = are skipped: %+v %v", r, err)
+	}
+}

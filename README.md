@@ -68,7 +68,10 @@ Each release also ships `checksums.txt`. Unpack the archive and put `metaads` on
 metaads authenticates with a system user access token. The first source found wins:
 
 1. `META_ADS_ACCESS_TOKEN`;
-2. the token stored in the config file with `metaads config set access-token`, which reads it from
+2. `META_ADS_ACCESS_TOKEN` in the file `META_ADS_ENV_FILE` names (`NAME=value` lines, for a key a
+   platform mounts as a file; the file may also carry `META_ADS_APP_SECRET`, every other name in it is
+   ignored);
+3. the token stored in the config file with `metaads config set access-token`, which reads it from
    stdin.
 
 The app secret comes from `META_ADS_APP_SECRET` or `metaads config set app-secret` (stdin too). When
@@ -97,7 +100,7 @@ secret:
 | Key | Meaning |
 | --- | --- |
 | `mode` | `token`, or `none` when no token is configured |
-| `source` | `env` (`META_ADS_ACCESS_TOKEN`) or `config` |
+| `source` | `env` (`META_ADS_ACCESS_TOKEN`), `env-file` (`META_ADS_ENV_FILE`) or `config` |
 | `app_id` | the app ID, if one is set |
 | `app_secret` | `set` or `missing` |
 | `ad_account_id` | the configured ad account, as `act_<id>` |
@@ -118,8 +121,8 @@ them it calls `me` and reports validity only.
 `metaads auth refresh` renews a 60-day token. It needs the app ID, the app secret and a token stored
 in the config file, calls `GET /oauth/access_token` with `grant_type=fb_exchange_token` and
 `set_token_expires_in_60_days=true`, stores the new token and its expiry, and prints
-`{"expires_at":"..."}`. A token from `META_ADS_ACCESS_TOKEN` is refused: renew it where that
-variable is set. A weekly cron job is enough.
+`{"expires_at":"..."}`. A token from `META_ADS_ACCESS_TOKEN` or `META_ADS_ENV_FILE` is refused:
+renew it where that variable or file is set. A weekly cron job is enough.
 
 A token is revoked only in the Business Portfolio, under Users, System users: remove the token or
 the system user. `metaads config unset access-token` removes the local copy and nothing else. See
@@ -155,7 +158,8 @@ no-op success.
 
 Environment variables, which win over the file: `META_ADS_ACCESS_TOKEN`, `META_ADS_APP_SECRET`,
 `META_ADS_APP_ID`, `META_ADS_AD_ACCOUNT_ID`, `META_ADS_READ_ONLY`, `META_ADS_API_BASE`,
-`META_ADS_ALLOW_CUSTOM_BASE`. Two exceptions:
+`META_ADS_ALLOW_CUSTOM_BASE`, and `META_ADS_ENV_FILE` for token and app secret (a variable of the
+same name still wins over the file). Two exceptions:
 
 - The caps and the currency have no environment variable and no flag. They live in the config file
   only, and each cap applies to the ad account it was set for, never to one the environment names.

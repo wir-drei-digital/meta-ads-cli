@@ -126,6 +126,7 @@ func TestAuthRefreshRefusals(t *testing.T) {
 		want string
 	}{
 		{config.Resolved{AccessToken: "t", TokenFrom: "env", AppID: "42", AppSecret: "s"}, "META_ADS_ACCESS_TOKEN"},
+		{config.Resolved{AccessToken: "t", TokenFrom: "env-file", AppID: "42", AppSecret: "s"}, "META_ADS_ENV_FILE"},
 		{config.Resolved{}, "no stored token"},
 		{config.Resolved{AccessToken: "t", TokenFrom: "config"}, "app ID and app secret"},
 	} {

@@ -126,7 +126,7 @@ func Save(c Config) error {
 // Resolved is the effective configuration after the environment overlay.
 type Resolved struct {
 	AccessToken     string
-	TokenFrom       string // "env", "config" or ""
+	TokenFrom       string // "env", "env-file", "config" or ""
 	AppSecret       string
 	AppID           string
 	AdAccountID     string // digits, or ""
@@ -165,6 +165,18 @@ func Resolve(getenv func(string) string) (Resolved, error) {
 			r.FromEnv[name] = true
 		}
 		return v
+	}
+	if p := env("META_ADS_ENV_FILE"); p != "" {
+		values, err := readEnvFile(p)
+		if err != nil {
+			return Resolved{}, err
+		}
+		if v := values["META_ADS_ACCESS_TOKEN"]; v != "" {
+			r.AccessToken, r.TokenFrom = v, "env-file"
+		}
+		if v := values["META_ADS_APP_SECRET"]; v != "" {
+			r.AppSecret = v
+		}
 	}
 	if v := env("META_ADS_ACCESS_TOKEN"); v != "" {
 		r.AccessToken, r.TokenFrom = v, "env"
@@ -220,4 +232,36 @@ func NormalizeAppID(s string) (string, error) {
 		return "", fmt.Errorf("want an app ID of digits, got %q", s)
 	}
 	return d, nil
+}
+
+// envFileKeys are the only names META_ADS_ENV_FILE may set: the credentials a
+// platform mounts as a file. Everything else in the file is ignored.
+var envFileKeys = map[string]bool{"META_ADS_ACCESS_TOKEN": true, "META_ADS_APP_SECRET": true}
+
+// readEnvFile reads NAME=value lines from the file META_ADS_ENV_FILE names.
+// Blank lines, comments and an "export " prefix are allowed, one pair of
+// surrounding quotes is removed. Errors name the variable, never the content.
+func readEnvFile(p string) (map[string]string, error) {
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		return nil, fmt.Errorf("META_ADS_ENV_FILE: the file cannot be read: %w", errors.Unwrap(err))
+	}
+	values := map[string]string{}
+	for _, line := range strings.Split(string(raw), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		name, value, ok := strings.Cut(strings.TrimPrefix(line, "export "), "=")
+		name = strings.TrimSpace(name)
+		if !ok || !envFileKeys[name] {
+			continue
+		}
+		value = strings.TrimSpace(value)
+		if len(value) >= 2 && (value[0] == '"' || value[0] == '\'') && value[len(value)-1] == value[0] {
+			value = value[1 : len(value)-1]
+		}
+		values[name] = value
+	}
+	return values, nil
 }

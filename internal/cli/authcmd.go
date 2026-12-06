@@ -179,6 +179,8 @@ func (a *app) refreshToken(ctx context.Context) error {
 	switch {
 	case a.res.TokenFrom == "env":
 		return api.Usagef("the token comes from META_ADS_ACCESS_TOKEN; renew it where that variable is set, or store the token with `metaads config set access-token` so metaads can renew it")
+	case a.res.TokenFrom == "env-file":
+		return api.Usagef("the token comes from the file META_ADS_ENV_FILE names; renew it where that file is written")
 	case a.res.TokenFrom == "":
 		return api.Usagef("no stored token to renew; run `metaads init`")
 	case a.res.AppID == "" || a.res.AppSecret == "":
